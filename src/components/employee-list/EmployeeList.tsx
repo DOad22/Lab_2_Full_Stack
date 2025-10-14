@@ -1,5 +1,7 @@
 import { useState } from "react";
 import employeesJson from "../../data/employees.json";
+import { useEntryForm } from "../../hooks/useEntryForm";
+import { employeeRepository } from "../../repositories/employeeRepository";
 
 interface EmployeeDepartment {
   department: string;
@@ -8,40 +10,72 @@ interface EmployeeDepartment {
 
 export function EmployeeList() {
   const [search, setSearch] = useState("");
+  const [departmentsEmployees, setDepartmentsEmployees] = useState<EmployeeDepartment[]>(() => {
+    const result: EmployeeDepartment[] = [];
+    for (const department of Object.keys(employeesJson.departments)) {
+      result.push({
+        department,
+        employees: (employeesJson.departments as any)[department],
+      });
+    }
+    return result;
+  });
 
-  // Build departments + employees
-  const departmentsEmployees: EmployeeDepartment[] = [];
+  const { formData, error, handleChange, handleSubmit } = useEntryForm((data) => {
+    employeeRepository.add(data);
 
-  for (const department of Object.keys(employeesJson.departments)) {
-    const departmentEmployee: EmployeeDepartment = {
-      department,
-      employees: (employeesJson.departments as any)[department],
-    };
-    departmentsEmployees.push(departmentEmployee);
-  }
+    setDepartmentsEmployees((prev) => {
+      const existingDept = prev.find((d) => d.department === data.department);
+      if (existingDept) {
+        return prev.map((d) =>
+          d.department === data.department
+            ? { ...d, employees: [...d.employees, data.name] }
+            : d
+        );
+      } else {
+        return [...prev, { department: data.department, employees: [data.name] }];
+      }
+    });
 
-  // Filter by department OR employee name
+    alert("Employee added successfully!");
+  });
+
   const filteredDepartments = departmentsEmployees
     .map((dept) => {
       const matchesDepartment = dept.department
         .toLowerCase()
         .includes(search.toLowerCase());
-
       const filteredEmployees = dept.employees.filter((emp) =>
         emp.toLowerCase().includes(search.toLowerCase())
       );
-
       return {
         ...dept,
         employees: matchesDepartment ? dept.employees : filteredEmployees,
       };
     })
-    .filter((dept) => dept.employees.length > 0); 
+    .filter((dept) => dept.employees.length > 0);
 
   return (
     <main>
       <h2>Employee Directory</h2>
-
+      <form onSubmit={handleSubmit} style={{ marginBottom: "1rem" }}>
+        <input
+          type="text"
+          name="name"
+          placeholder="Enter name"
+          value={formData.name}
+          onChange={handleChange}
+        />
+        <input
+          type="text"
+          name="department"
+          placeholder="Enter department"
+          value={formData.department}
+          onChange={handleChange}
+        />
+        <button type="submit">Add</button>
+        {error && <p style={{ color: "red" }}>{error}</p>}
+      </form>
       <input
         type="text"
         placeholder="Search by name or department..."
